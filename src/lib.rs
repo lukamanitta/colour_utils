@@ -1,3 +1,22 @@
+//! Parsing, conversion, and manipulation of colours.
+//!
+//! The entry point is [`Colour`], which parses a supported colour string once
+//! and exposes RGB, RGBA, HSV, and hexadecimal representations.
+//!
+//! ```
+//! use colour_utils::Colour;
+//!
+//! let colour = Colour::new("#ff00ff").unwrap();
+//! assert_eq!(colour.hex().to_string(), "ff00ff");
+//! assert_eq!(colour.hex().to_string_with_hash(), "#ff00ff");
+//! assert_eq!(colour.rgb().r(), &255);
+//! ```
+//!
+//! Use [`conversions`] to convert between format types directly, and
+//! [`operations`] to derive related colours.
+
+#![warn(missing_docs)]
+
 pub mod conversions;
 pub mod errors;
 pub mod formats;
@@ -12,9 +31,10 @@ const RGB_REGEX_STRING: &str = r"^rgb\((\d{1,3}), (\d{1,3}), (\d{1,3})\)$";
 const RGBA_REGEX_STRING: &str = r"^rgba\((\d{1,3}), (\d{1,3}), (\d{1,3}), (0|1|0?\.\d+)\)$";
 const RGBA_U8_ALPHA_REGEX_STRING: &str = r"^rgba\((\d{1,3}), (\d{1,3}), (\d{1,3}), (\d{1,3})\)$";
 const HSV_REGEX_STRING: &str = r"^hsv\((\d+(?:\.\d+)?), (\d+(?:\.\d+)?), (\d+(?:\.\d+)?)\)$";
-const HEX_REGEX_STRING: &str = r"^#(\d|\w{6})$";
-const HEX_ALPHA_REGEX_STRING: &str = r"^#(\d|\w{6})(\d|\w{2})$";
+const HEX_REGEX_STRING: &str = r"^#([0-9a-fA-F]{6})$";
+const HEX_ALPHA_REGEX_STRING: &str = r"^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})$";
 
+/// A colour parsed into its RGB, RGBA, HSV, and hexadecimal representations.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Colour {
     rgb: RGB,
@@ -24,6 +44,18 @@ pub struct Colour {
 }
 
 impl Colour {
+    /// Parse a colour from one of the supported string formats.
+    ///
+    /// Supported inputs are `rgb(r, g, b)`, `rgba(r, g, b, a)` with either a
+    /// floating-point or byte alpha, `hsv(h, s, v)`, six-digit hex with an
+    /// optional `#`, and eight-digit hex with an alpha byte.
+    ///
+    /// ```
+    /// use colour_utils::Colour;
+    ///
+    /// assert_eq!(Colour::new("rgb(255, 0, 255)").unwrap().hex().to_string(), "ff00ff");
+    /// assert_eq!(Colour::new("#ff00ff80").unwrap().alpha_u8(), &128);
+    /// ```
     pub fn new(string: &str) -> Result<Colour, InvalidColourFormat> {
         let rgb_regex: Regex = Regex::new(RGB_REGEX_STRING).unwrap();
         let rgba_regex: Regex = Regex::new(RGBA_REGEX_STRING).unwrap();
@@ -169,6 +201,9 @@ impl Colour {
         Err(InvalidColourFormat::FormatNotRecognisedError)
     }
 
+    /// Construct a colour from 8-bit RGB components.
+    ///
+    /// The alpha channel is fully opaque.
     pub fn new_from_rgb(r: u8, g: u8, b: u8) -> Result<Colour, InvalidColourFormat> {
         let rgb = RGB::new(r, g, b)?;
 
@@ -180,6 +215,10 @@ impl Colour {
         })
     }
 
+    /// Construct a colour from RGB components and an optional alpha value.
+    ///
+    /// Pass either a floating-point alpha in `0.0..=1.0`, a byte alpha in
+    /// `0..=255`, or neither for an opaque colour.
     pub fn new_from_rgba(
         r: u8,
         g: u8,
@@ -198,6 +237,9 @@ impl Colour {
         })
     }
 
+    /// Construct a colour from hue, saturation, and value components.
+    ///
+    /// Hue is in `0.0..=360.0`; saturation and value are in `0.0..=100.0`.
     pub fn new_from_hsv(h: f32, s: f32, v: f32) -> Result<Colour, InvalidColourFormat> {
         let hsv = HSV::new(h, s, v)?;
         let rgb = conversions::hsv_to_rgb(&hsv)?;
@@ -210,6 +252,10 @@ impl Colour {
         })
     }
 
+    /// Construct a colour from a six-digit hexadecimal string.
+    ///
+    /// The leading `#` is optional. The alpha channel is fully opaque; use
+    /// [`Colour::new`] for eight-digit hex with an alpha byte.
     pub fn new_from_hex(hex: &str) -> Result<Colour, InvalidColourFormat> {
         let hex = Hex::new(hex)?;
         let rgb = conversions::hex_to_rgb(&hex)?;
@@ -222,26 +268,35 @@ impl Colour {
         })
     }
 
+    /// Return the RGB representation.
     pub fn rgb(&self) -> &RGB {
         &self.rgb
     }
 
+    /// Return the RGBA representation.
     pub fn rgba(&self) -> &RGBA {
         &self.rgba
     }
 
+    /// Return the HSV representation.
     pub fn hsv(&self) -> &HSV {
         &self.hsv
     }
 
+    /// Return the hexadecimal representation.
+    ///
+    /// The stored hex value has no alpha component; use [`Colour::alpha`] or
+    /// [`Colour::alpha_u8`] for that.
     pub fn hex(&self) -> &Hex {
         &self.hex
     }
 
+    /// Return the alpha channel as a value in `0.0..=1.0`.
     pub fn alpha(&self) -> &f32 {
         self.rgba.a()
     }
 
+    /// Return the alpha channel as a byte in `0..=255`.
     pub fn alpha_u8(&self) -> &u8 {
         self.rgba.a_u8()
     }
@@ -335,5 +390,18 @@ mod tests {
         assert_eq!(colour.hex(), &white_hex);
         let white_rgba = RGBA::new(255, 255, 255, None, Some(255)).unwrap();
         assert_eq!(colour.rgba(), &white_rgba);
+    }
+
+    #[test]
+    fn new_rejects_short_hex_without_panicking() {
+        for input in ["#f", "#fff", "f", "fff", "#ff00ff00f", "#gggggg"] {
+            assert!(Colour::new(input).is_err(), "expected {input:?} to be rejected");
+        }
+    }
+
+    #[test]
+    fn new_without_hash_hex_works() {
+        let colour = Colour::new("ff00ff").unwrap();
+        assert_eq!(colour.hex().to_string_with_hash(), "#ff00ff");
     }
 }

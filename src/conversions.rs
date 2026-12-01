@@ -1,6 +1,9 @@
+//! Conversions between RGB, HSV, and hexadecimal colour formats.
+
 use crate::errors::InvalidColourFormat;
 use crate::formats::{Hex, RGBFormat, HSV, RGB};
 
+/// Convert an RGB colour to HSV.
 pub fn rgb_to_hsv(rgb: &RGB) -> Result<HSV, InvalidColourFormat> {
     // Adapted from https://www.geeksforgeeks.org/program-change-rgb-color-model-hsv-color-model/
     let r: f32 = *rgb.r() as f32 / 255.0;
@@ -43,10 +46,12 @@ pub fn rgb_to_hsv(rgb: &RGB) -> Result<HSV, InvalidColourFormat> {
     HSV::new(h, s, v)
 }
 
+/// Convert an RGB colour to a six-digit hexadecimal colour.
 pub fn rgb_to_hex(rgb: &RGB) -> Result<Hex, InvalidColourFormat> {
     Hex::new(&format!("{:02x}{:02x}{:02x}", rgb.r(), rgb.g(), rgb.b()))
 }
 
+/// Convert an HSV colour to RGB.
 pub fn hsv_to_rgb(hsv: &HSV) -> Result<RGB, InvalidColourFormat> {
     // Adapted from https://www.rapidtables.com/convert/color/hsv-to-rgb.html
 
@@ -81,21 +86,22 @@ pub fn hsv_to_rgb(hsv: &HSV) -> Result<RGB, InvalidColourFormat> {
     )
 }
 
+/// Convert an HSV colour to a six-digit hexadecimal colour.
 pub fn hsv_to_hex(hsv: &HSV) -> Result<Hex, InvalidColourFormat> {
-    rgb_to_hex(&hsv_to_rgb(hsv).unwrap()) // This nested conversion seems like the fastest way - rgb to
-                                          // hex is trivial
+    rgb_to_hex(&hsv_to_rgb(hsv)?)
 }
 
+/// Convert a six-digit hexadecimal colour to RGB.
 pub fn hex_to_rgb(hex: &Hex) -> Result<RGB, InvalidColourFormat> {
-    let r = u8::from_str_radix(hex.r(), 16).unwrap();
-    let g = u8::from_str_radix(hex.g(), 16).unwrap();
-    let b = u8::from_str_radix(hex.b(), 16).unwrap();
+    let r = u8::from_str_radix(hex.r(), 16)?;
+    let g = u8::from_str_radix(hex.g(), 16)?;
+    let b = u8::from_str_radix(hex.b(), 16)?;
     RGB::new(r, g, b)
 }
 
+/// Convert a six-digit hexadecimal colour to HSV.
 pub fn hex_to_hsv(hex: &Hex) -> Result<HSV, InvalidColourFormat> {
-    rgb_to_hsv(&hex_to_rgb(hex).unwrap()) // This nested conversion seems like the fastest way - hex to
-                                          // rgb is trivial
+    rgb_to_hsv(&hex_to_rgb(hex)?)
 }
 
 #[cfg(test)]
