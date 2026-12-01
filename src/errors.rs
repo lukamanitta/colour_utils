@@ -54,6 +54,7 @@ impl From<num::ParseIntError> for InvalidColourFormat {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::error::Error;
 
     #[test]
     fn display_messages_identify_the_variant() {
@@ -75,6 +76,8 @@ mod tests {
     fn hex_parse_errors_chain_to_the_source() {
         let error = InvalidColourFormat::from("zz".parse::<u8>().unwrap_err());
         assert!(error.source().is_some());
-        assert!(error.to_string().contains("failed to parse a hex component"));
+        assert!(error
+            .to_string()
+            .contains("failed to parse a hex component"));
     }
 }

@@ -101,9 +101,18 @@ mod tests {
         let black = Colour::new("#000000").unwrap();
         let white = Colour::new("#ffffff").unwrap();
 
-        assert_eq!(blend(&black, &white, 0.0).unwrap().hex().to_string(), "000000");
-        assert_eq!(blend(&black, &white, 1.0).unwrap().hex().to_string(), "ffffff");
-        assert_eq!(blend(&black, &white, 0.5).unwrap().hex().to_string(), "808080");
+        assert_eq!(
+            blend(&black, &white, 0.0).unwrap().hex().to_string(),
+            "000000"
+        );
+        assert_eq!(
+            blend(&black, &white, 1.0).unwrap().hex().to_string(),
+            "ffffff"
+        );
+        assert_eq!(
+            blend(&black, &white, 0.5).unwrap().hex().to_string(),
+            "808080"
+        );
     }
 
     #[test]

@@ -219,6 +219,13 @@ impl fmt::Display for RGBA {
     }
 }
 
+fn format_hsv_component(value: f32) -> String {
+    format!("{value:.2}")
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_string()
+}
+
 /// A colour in hue-saturation-value form.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HSV {
@@ -246,14 +253,14 @@ impl HSV {
         }
     }
 
-    /// Format as `hsv(h, s, v)` with numeric saturation and value.
-    pub fn to_string(&self) -> String {
-        format!("hsv({}, {}, {})", self._h, self._s, self._v)
-    }
-
     /// Format as `hsv(h, s%, v%)` with percentage saturation and value.
     pub fn to_string_as_percent(&self) -> String {
-        format!("hsv({}, {}%, {}%)", self._h, self._s, self._v)
+        format!(
+            "hsv({}, {}%, {}%)",
+            format_hsv_component(self._h),
+            format_hsv_component(self._s),
+            format_hsv_component(self._v)
+        )
     }
 
     /// Return the hue in `0.0..=360.0`.
@@ -269,6 +276,18 @@ impl HSV {
     /// Return the value in `0.0..=100.0`.
     pub fn v(&self) -> &f32 {
         &self._v
+    }
+}
+
+impl fmt::Display for HSV {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "hsv({}, {}, {})",
+            format_hsv_component(self._h),
+            format_hsv_component(self._s),
+            format_hsv_component(self._v)
+        )
     }
 }
 
@@ -298,9 +317,9 @@ impl Hex {
         let g_slice = unhashed_str[2..4].to_string();
         let b_slice = unhashed_str[4..6].to_string();
 
-        let r = u8::from_str_radix(&r_slice, 16)?;
-        let g = u8::from_str_radix(&g_slice, 16)?;
-        let b = u8::from_str_radix(&b_slice, 16)?;
+        u8::from_str_radix(&r_slice, 16)?;
+        u8::from_str_radix(&g_slice, 16)?;
+        u8::from_str_radix(&b_slice, 16)?;
 
         Ok(Self {
             hashed_str: format!("#{unhashed_str}"),
@@ -309,11 +328,6 @@ impl Hex {
             g: g_slice,
             b: b_slice,
         })
-    }
-
-    /// Format as six hexadecimal digits without a leading `#`.
-    pub fn to_string(&self) -> String {
-        self.unhashed_str.clone()
     }
 
     /// Format as six hexadecimal digits with a leading `#`.
@@ -334,6 +348,12 @@ impl Hex {
     /// Return the blue channel as a two-digit hexadecimal string.
     pub fn b(&self) -> &String {
         &self.b
+    }
+}
+
+impl fmt::Display for Hex {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.unhashed_str)
     }
 }
 
@@ -448,8 +468,20 @@ mod tests {
 
     #[test]
     fn hex_new_rejects_wrong_lengths_without_panicking() {
-        for input in ["", "#", "#fff", "fff", "#ff00ff00", "ff00ff00", "#gggggg", "é"] {
-            assert!(Hex::new(input).is_err(), "expected {input:?} to be rejected");
+        for input in [
+            "",
+            "#",
+            "#fff",
+            "fff",
+            "#ff00ff00",
+            "ff00ff00",
+            "#gggggg",
+            "é",
+        ] {
+            assert!(
+                Hex::new(input).is_err(),
+                "expected {input:?} to be rejected"
+            );
         }
     }
 

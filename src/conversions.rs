@@ -20,8 +20,6 @@ pub fn rgb_to_hsv(rgb: &RGB) -> Result<HSV, InvalidColourFormat> {
     let d: f32 = max - min;
 
     let h: f32;
-    let s: f32;
-    let v: f32;
 
     if max == min {
         h = 0.0; // achromatic
@@ -35,13 +33,9 @@ pub fn rgb_to_hsv(rgb: &RGB) -> Result<HSV, InvalidColourFormat> {
         return Err(InvalidColourFormat::FailedConversionError);
     }
 
-    if max == 0.0 {
-        s = 0.0;
-    } else {
-        s = (d / max) * 100.0;
-    }
+    let s = if max == 0.0 { 0.0 } else { (d / max) * 100.0 };
 
-    v = max * 100.0;
+    let v = max * 100.0;
 
     HSV::new(h, s, v)
 }
