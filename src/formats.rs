@@ -1,3 +1,9 @@
+//! Colour format types and their shared accessors.
+//!
+//! [`RGB`], [`RGBA`], [`HSV`], and [`Hex`] each represent the same colour in a
+//! different form. Use the functions in [`crate::conversions`] to move between
+//! them, or [`crate::Colour`] for a type that holds all four at once.
+
 use crate::errors::InvalidColourFormat;
 use std::fmt;
 
@@ -5,12 +11,17 @@ fn within_bounds<T: PartialOrd<T>>(val: T, min: T, max: T) -> bool {
     min <= val && val <= max
 }
 
+/// Access the red, green, and blue channels of an RGB-compatible format.
 pub trait RGBFormat {
+    /// Return the red channel.
     fn r(&self) -> &u8;
+    /// Return the green channel.
     fn g(&self) -> &u8;
+    /// Return the blue channel.
     fn b(&self) -> &u8;
 }
 
+/// An 8-bit red-green-blue colour.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RGB {
     _r: u8,
@@ -19,6 +30,7 @@ pub struct RGB {
 }
 
 impl RGB {
+    /// Construct an RGB colour from 8-bit channels.
     pub fn new(r: u8, g: u8, b: u8) -> Result<Self, InvalidColourFormat> {
         Ok(Self {
             _r: r,
@@ -54,6 +66,11 @@ impl fmt::Display for RGB {
     }
 }
 
+/// An alpha channel stored as both a float and a byte.
+///
+/// When only one representation is provided, the other is derived. When both
+/// are provided, they are stored as-is. When neither is provided, the colour is
+/// fully opaque.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Alpha {
     _a: f32,
@@ -61,6 +78,7 @@ pub struct Alpha {
 }
 
 impl Alpha {
+    /// Construct an alpha channel from an optional float and byte value.
     pub fn new(a: Option<f32>, a_u8: Option<u8>) -> Self {
         match (a, a_u8) {
             (Some(a), Some(a_u8)) => Alpha { _a: a, _a_u8: a_u8 },
@@ -79,15 +97,18 @@ impl Alpha {
         }
     }
 
+    /// Return the alpha channel as a value in `0.0..=1.0`.
     pub fn a(&self) -> &f32 {
         &self._a
     }
 
+    /// Return the alpha channel as a byte in `0..=255`.
     pub fn a_u8(&self) -> &u8 {
         &self._a_u8
     }
 }
 
+/// An RGB colour with an alpha channel.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RGBA {
     _rgb: RGB,
@@ -95,6 +116,10 @@ pub struct RGBA {
 }
 
 impl RGBA {
+    /// Construct an RGBA colour from 8-bit RGB channels and an optional alpha.
+    ///
+    /// Pass either a floating-point alpha in `0.0..=1.0`, a byte alpha in
+    /// `0..=255`, or neither for an opaque colour.
     pub fn new(
         r: u8,
         g: u8,
@@ -110,14 +135,17 @@ impl RGBA {
         })
     }
 
+    /// Return the alpha channel as a value in `0.0..=1.0`.
     pub fn a(&self) -> &f32 {
-        &self._alpha.a()
+        self._alpha.a()
     }
 
+    /// Return the alpha channel as a byte in `0..=255`.
     pub fn a_u8(&self) -> &u8 {
-        &self._alpha.a_u8()
+        self._alpha.a_u8()
     }
 
+    /// Format as `rgba(r, g, b, a)` using the byte alpha.
     pub fn to_string_u8_alpha(&self) -> String {
         format!(
             "rgba({}, {}, {}, {})",
@@ -128,6 +156,7 @@ impl RGBA {
         )
     }
 
+    /// Format as eight hexadecimal digits without a leading `#`.
     pub fn to_hex_string(&self) -> String {
         format!(
             "{:02x}{:02x}{:02x}{:02x}",
@@ -141,15 +170,15 @@ impl RGBA {
 
 impl RGBFormat for RGBA {
     fn r(&self) -> &u8 {
-        &self._rgb.r()
+        self._rgb.r()
     }
 
     fn g(&self) -> &u8 {
-        &self._rgb.g()
+        self._rgb.g()
     }
 
     fn b(&self) -> &u8 {
-        &self._rgb.b()
+        self._rgb.b()
     }
 }
 
@@ -190,6 +219,14 @@ impl fmt::Display for RGBA {
     }
 }
 
+fn format_hsv_component(value: f32) -> String {
+    format!("{value:.2}")
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_string()
+}
+
+/// A colour in hue-saturation-value form.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HSV {
     _h: f32,
@@ -198,6 +235,9 @@ pub struct HSV {
 }
 
 impl HSV {
+    /// Construct an HSV colour.
+    ///
+    /// Hue is in `0.0..=360.0`; saturation and value are in `0.0..=100.0`.
     pub fn new(h: f32, s: f32, v: f32) -> Result<Self, InvalidColourFormat> {
         if !within_bounds(h, 0.0, 360.0)
             || !within_bounds(s, 0.0, 100.0)
@@ -213,28 +253,45 @@ impl HSV {
         }
     }
 
-    // TODO: need to know more about commonly expected hsv formats to make these useful
-    pub fn to_string(&self) -> String {
-        format!("hsv({}, {}, {})", self._h, self._s, self._v)
-    }
-
+    /// Format as `hsv(h, s%, v%)` with percentage saturation and value.
     pub fn to_string_as_percent(&self) -> String {
-        format!("hsv({}, {}%, {}%)", self._h, self._s, self._v)
+        format!(
+            "hsv({}, {}%, {}%)",
+            format_hsv_component(self._h),
+            format_hsv_component(self._s),
+            format_hsv_component(self._v)
+        )
     }
 
+    /// Return the hue in `0.0..=360.0`.
     pub fn h(&self) -> &f32 {
         &self._h
     }
 
+    /// Return the saturation in `0.0..=100.0`.
     pub fn s(&self) -> &f32 {
         &self._s
     }
 
+    /// Return the value in `0.0..=100.0`.
     pub fn v(&self) -> &f32 {
         &self._v
     }
 }
 
+impl fmt::Display for HSV {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "hsv({}, {}, {})",
+            format_hsv_component(self._h),
+            format_hsv_component(self._s),
+            format_hsv_component(self._v)
+        )
+    }
+}
+
+/// A six-digit hexadecimal colour.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hex {
     hashed_str: String,
@@ -245,57 +302,58 @@ pub struct Hex {
 }
 
 impl Hex {
+    /// Parse a six-digit hexadecimal colour, with or without a leading `#`.
+    ///
+    /// The input must contain exactly six ASCII hexadecimal digits. Use
+    /// [`crate::Colour::new`] for eight-digit hex with an alpha byte.
     pub fn new(hex: &str) -> Result<Self, InvalidColourFormat> {
-        let hashed_str: String;
-        let unhashed_str: String;
+        let unhashed_str = hex.strip_prefix('#').unwrap_or(hex);
 
-        if hex.starts_with('#') {
-            hashed_str = hex.to_string();
-            unhashed_str = hex[1..].to_string();
-        } else {
-            hashed_str = format!("#{hex}");
-            unhashed_str = hex.to_string();
-        };
-
-        let r_slice: String = unhashed_str[0..2].to_string();
-        let g_slice: String = unhashed_str[2..4].to_string();
-        let b_slice: String = unhashed_str[4..6].to_string();
-
-        let r = u8::from_str_radix(&r_slice, 16)?;
-        let g = u8::from_str_radix(&g_slice, 16)?;
-        let b = u8::from_str_radix(&b_slice, 16)?;
-
-        if !within_bounds(r, 0, 255) || !within_bounds(g, 0, 255) || !within_bounds(b, 0, 255) {
-            Err(InvalidColourFormat::ArgOutOfBoundsError)
-        } else {
-            Ok(Self {
-                hashed_str,
-                unhashed_str,
-                r: r_slice,
-                g: g_slice,
-                b: b_slice,
-            })
+        if unhashed_str.len() != 6 || !unhashed_str.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(InvalidColourFormat::FormatNotRecognisedError);
         }
+
+        let r_slice = unhashed_str[0..2].to_string();
+        let g_slice = unhashed_str[2..4].to_string();
+        let b_slice = unhashed_str[4..6].to_string();
+
+        u8::from_str_radix(&r_slice, 16)?;
+        u8::from_str_radix(&g_slice, 16)?;
+        u8::from_str_radix(&b_slice, 16)?;
+
+        Ok(Self {
+            hashed_str: format!("#{unhashed_str}"),
+            unhashed_str: unhashed_str.to_string(),
+            r: r_slice,
+            g: g_slice,
+            b: b_slice,
+        })
     }
 
-    pub fn to_string(&self) -> String {
-        format!("{}", self.unhashed_str)
-    }
-
+    /// Format as six hexadecimal digits with a leading `#`.
     pub fn to_string_with_hash(&self) -> String {
-        format!("{}", self.hashed_str)
+        self.hashed_str.clone()
     }
 
+    /// Return the red channel as a two-digit hexadecimal string.
     pub fn r(&self) -> &String {
         &self.r
     }
 
+    /// Return the green channel as a two-digit hexadecimal string.
     pub fn g(&self) -> &String {
         &self.g
     }
 
+    /// Return the blue channel as a two-digit hexadecimal string.
     pub fn b(&self) -> &String {
         &self.b
+    }
+}
+
+impl fmt::Display for Hex {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.unhashed_str)
     }
 }
 
@@ -406,5 +464,31 @@ mod tests {
 
         assert_eq!(hex_string, "ff00ff");
         assert_eq!(hex_string_with_hash, "#ff00ff");
+    }
+
+    #[test]
+    fn hex_new_rejects_wrong_lengths_without_panicking() {
+        for input in [
+            "",
+            "#",
+            "#fff",
+            "fff",
+            "#ff00ff00",
+            "ff00ff00",
+            "#gggggg",
+            "é",
+        ] {
+            assert!(
+                Hex::new(input).is_err(),
+                "expected {input:?} to be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn hex_new_accepts_uppercase_and_preserves_it() {
+        let hex = Hex::new("#FF00AA").unwrap();
+        assert_eq!(hex.to_string(), "FF00AA");
+        assert_eq!(hex.to_string_with_hash(), "#FF00AA");
     }
 }

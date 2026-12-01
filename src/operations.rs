@@ -1,3 +1,7 @@
+//! Colour manipulation operations.
+//!
+//! Every operation returns a new [`Colour`]; the input is never mutated.
+
 use crate::errors::InvalidColourFormat;
 use crate::formats::RGBFormat;
 use crate::Colour;
@@ -12,6 +16,8 @@ fn clamp(value: f32, min: f32, max: f32) -> f32 {
     }
 }
 
+/// Multiply a colour's HSV value by `multiplier`, clamping the result to
+/// `0..=100`.
 pub fn multiply_brightness(
     colour: &Colour,
     multiplier: f32,
@@ -23,14 +29,19 @@ pub fn multiply_brightness(
     )
 }
 
+/// Lighten a colour by multiplying its HSV value by `multiplier`.
+///
+/// This is an alias for [`multiply_brightness`].
 pub fn lighten(colour: &Colour, multiplier: f32) -> Result<Colour, InvalidColourFormat> {
     multiply_brightness(colour, multiplier)
 }
 
+/// Darken a colour by dividing its HSV value by `multiplier`.
 pub fn darken(colour: &Colour, multiplier: f32) -> Result<Colour, InvalidColourFormat> {
     multiply_brightness(colour, 1.0 / multiplier)
 }
 
+/// Invert each RGB channel.
 pub fn invert(colour: &Colour) -> Result<Colour, InvalidColourFormat> {
     Colour::new_from_rgb(
         255 - *colour.rgb().r(),
@@ -39,6 +50,7 @@ pub fn invert(colour: &Colour) -> Result<Colour, InvalidColourFormat> {
     )
 }
 
+/// Invert the HSV value while keeping hue and saturation unchanged.
 pub fn invert_brightness(colour: &Colour) -> Result<Colour, InvalidColourFormat> {
     Colour::new_from_hsv(
         *colour.hsv().h(),
@@ -47,6 +59,10 @@ pub fn invert_brightness(colour: &Colour) -> Result<Colour, InvalidColourFormat>
     )
 }
 
+/// Blend two colours in RGB space.
+///
+/// `ratio` is the weight of `colour2`: `0.0` returns `colour1`, `1.0` returns
+/// `colour2`, and `0.5` returns an even mix.
 pub fn blend(
     colour1: &Colour,
     colour2: &Colour,
@@ -67,7 +83,37 @@ mod tests {
     use super::*;
 
     #[test]
-    pub fn it_works() {}
+    fn multiply_brightness_clamps_at_the_top() {
+        let colour = Colour::new("#ffffff").unwrap();
+        let brighter = multiply_brightness(&colour, 2.0).unwrap();
+        assert_eq!(brighter.hex().to_string(), "ffffff");
+    }
+
+    #[test]
+    fn multiply_brightness_clamps_at_the_bottom() {
+        let colour = Colour::new("#ffffff").unwrap();
+        let darker = multiply_brightness(&colour, 0.0).unwrap();
+        assert_eq!(darker.hex().to_string(), "000000");
+    }
+
+    #[test]
+    fn blend_endpoints_and_midpoint_work() {
+        let black = Colour::new("#000000").unwrap();
+        let white = Colour::new("#ffffff").unwrap();
+
+        assert_eq!(
+            blend(&black, &white, 0.0).unwrap().hex().to_string(),
+            "000000"
+        );
+        assert_eq!(
+            blend(&black, &white, 1.0).unwrap().hex().to_string(),
+            "ffffff"
+        );
+        assert_eq!(
+            blend(&black, &white, 0.5).unwrap().hex().to_string(),
+            "808080"
+        );
+    }
 
     #[test]
     fn invert_brightness_inverts_v_within_range() {
