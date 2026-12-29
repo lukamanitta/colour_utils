@@ -40,7 +40,7 @@ assert_eq!(colour.hsv().h(), &300.0);
 # Ok::<(), colour_utils::errors::InvalidColourFormat>(())
 ```
 
-`Colour::new` accepts all of the following input formats:
+`Colour::new` and `Colour::set` accept the following input formats:
 
 | Format | Example | Notes |
 |---|---|---|
@@ -53,6 +53,24 @@ assert_eq!(colour.hsv().h(), &300.0);
 
 Hex output from `Hex::to_string()` does **not** include a leading `#`. Use
 `Hex::to_string_with_hash()` when emitting CSS-style colours.
+
+## Updating a colour
+
+Use `colour.set(input)` to replace all four representations together. An input
+without alpha makes the colour fully opaque. If the update fails, `set` returns
+the same error as `Colour::new(input)` and leaves the colour unchanged.
+
+```rust
+use colour_utils::Colour;
+
+let mut colour = Colour::new("#33669980")?;
+colour.set("hsv(120, 100, 100)")?;
+
+assert_eq!(colour.rgb().to_string(), "rgb(0, 255, 0)");
+assert_eq!(colour.rgba().to_hex_string(), "00ff00ff");
+
+# Ok::<(), colour_utils::errors::InvalidColourFormat>(())
+```
 
 ## Conversions
 

@@ -269,6 +269,28 @@ impl Colour {
         })
     }
 
+    /// Replace this colour using any input accepted by [`Colour::new`].
+    ///
+    /// All four representations are recomputed before the update takes effect.
+    /// Inputs without an alpha channel make the colour fully opaque. If parsing
+    /// or conversion fails, the original colour is unchanged and the error
+    /// from [`Colour::new`] is returned.
+    ///
+    /// ```
+    /// use colour_utils::Colour;
+    ///
+    /// let mut colour = Colour::new("rgb(0, 0, 0)").unwrap();
+    /// colour.set("#ff000080").unwrap();
+    /// assert_eq!(colour.alpha_u8(), &128);
+    ///
+    /// assert!(colour.set("#xyz").is_err());
+    /// assert_eq!(colour.rgba().to_hex_string(), "ff000080");
+    /// ```
+    pub fn set(&mut self, string: &str) -> Result<(), InvalidColourFormat> {
+        *self = Self::new(string)?;
+        Ok(())
+    }
+
     /// Return the RGB representation.
     pub fn rgb(&self) -> &RGB {
         &self.rgb
@@ -407,5 +429,42 @@ mod tests {
     fn new_without_hash_hex_works() {
         let colour = Colour::new("ff00ff").unwrap();
         assert_eq!(colour.hex().to_string_with_hash(), "#ff00ff");
+    }
+
+    #[test]
+    fn set_recomputes_all_formats_and_replaces_alpha() {
+        let mut colour = Colour::new("#11223380").unwrap();
+
+        for input in [
+            "rgb(255, 0, 0)",
+            "rgba(0, 255, 0, 0.5)",
+            "hsv(210.5, 75, 80)",
+            "rgba(10, 20, 30, 64)",
+            "abcdef",
+            "#33669900",
+        ] {
+            colour.set(input).unwrap();
+            assert_eq!(colour, Colour::new(input).unwrap(), "updating with {input}");
+        }
+    }
+
+    #[test]
+    fn set_preserves_the_colour_on_error() {
+        let original = Colour::new("#12345678").unwrap();
+        let mut colour = original.clone();
+
+        for input in [
+            "#fff",
+            "rgb(256, 0, 0)",
+            "rgba(1, 2, 3, 999)",
+            "hsv(361, 50, 50)",
+        ] {
+            assert_eq!(
+                colour.set(input).unwrap_err(),
+                Colour::new(input).unwrap_err(),
+                "updating with {input}"
+            );
+            assert_eq!(colour, original, "updating with {input}");
+        }
     }
 }
