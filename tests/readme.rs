@@ -16,6 +16,16 @@ fn readme_quick_start() -> Result<(), InvalidColourFormat> {
 }
 
 #[test]
+fn readme_updating_a_colour() -> Result<(), InvalidColourFormat> {
+    let mut colour = Colour::new("#33669980")?;
+    colour.set("hsv(120, 100, 100)")?;
+
+    assert_eq!(colour.rgb().to_string(), "rgb(0, 255, 0)");
+    assert_eq!(colour.rgba().to_hex_string(), "00ff00ff");
+    Ok(())
+}
+
+#[test]
 fn readme_conversions() -> Result<(), InvalidColourFormat> {
     let rgb = hex_to_rgb(&Hex::new("#336699")?)?;
     let hsv = rgb_to_hsv(&rgb)?;
